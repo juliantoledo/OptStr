@@ -8,9 +8,9 @@ Read this file and `PROJECT_PLAN.md` at the start of every session. Reference pl
 OptStr is a self-hosted, multi-user web dashboard for tracking **covered calls (CC)** and **cash-secured puts (CSP)**. It tracks owned stocks, cash reserved for puts, every option operation through its lifecycle, live market/option data (via yfinance for v1), and a full P&L ledger. See `PROJECT_PLAN.md` for the complete spec.
 
 ## Current phase
-**Pre-Phase 0** — no code exists yet. See `PHASE_0_KICKOFF.md` to start the first session.
+Phase 11 complete — outcome confirmation workflow, upcoming expirations, settings: `user_settings` table (default_fee_per_contract, display_currency), GET/PUT /api/settings, GET /api/dashboard/upcoming-expirations (≤7d / 8–30d buckets), NEEDS_REVIEW positions now resolve via existing lifecycle endpoints (pnl.py guards accept NEEDS_REVIEW), NeedsReviewPanel component with inline expire/assign/close forms, UpcomingExpirationsCard on Dashboard, Settings page, Settings nav link. 151 backend tests passing.
 
-Update this line when a phase completes: `Phase N complete — branch phase-N merged`.
+Next: define Phase 12 in PROJECT_PLAN.md or begin next feature work.
 
 ## Golden rules
 1. **Build one phase at a time** (PROJECT_PLAN.md §6). Don't jump ahead; later phases depend on earlier ones.
@@ -51,16 +51,16 @@ Backend lives in `backend/app/`, frontend in `frontend/src/`. Key backend module
 # Full stack
 docker compose up
 
-# Backend
-cd backend && pytest                          # all tests
-cd backend && pytest tests/test_health.py    # single file
-cd backend && pytest -k "test_name"          # filter by name
-cd backend && ruff check .                   # lint (add ruff to pyproject.toml)
-cd backend && mypy app/                      # type check
+# Backend (use the venv — system Python lacks deps)
+cd backend && .venv/bin/pytest               # all tests
+cd backend && .venv/bin/pytest tests/test_health.py    # single file
+cd backend && .venv/bin/pytest -k "test_name"          # filter by name
+cd backend && .venv/bin/ruff check .         # lint
+cd backend && .venv/bin/mypy app/            # type check
 
-# Migrations
-cd backend && alembic upgrade head
-cd backend && alembic revision --autogenerate -m "describe change"
+# Migrations (run from backend/, requires docker-compose db to be running)
+cd backend && .venv/bin/alembic upgrade head
+cd backend && .venv/bin/alembic revision --autogenerate -m "describe change"
 
 # Frontend
 cd frontend && npm run dev
@@ -73,17 +73,37 @@ cd frontend && npm run lint                  # ESLint
 - Money: store as `numeric`/`Decimal`, never float. `premium_received`, `close_cost`, `fees` are stored as **totals**; display per-share when useful.
 - 1 contract = 100 shares. Be explicit about per-share vs per-contract vs total everywhere.
 - Dates: store `date` for expirations/open/close; `timestamptz` for audit timestamps.
-- Enums match §4 exactly (`strategy`, `status`, `entry_type`).
 - yfinance calls go through caching (`market_snapshots` with `fetched_at` + TTL). **Mock yfinance in unit tests**; only a couple of integration tests hit the live API.
 - Greeks/IV from yfinance may be missing — treat delta as a *risk proxy*, fall back to moneyness, and label data as delayed.
 - All settings come from `config.py` via env vars; never hardcode connection strings or secrets.
+
+### Enums (must match exactly)
+```python
+strategy:   COVERED_CALL | CASH_SECURED_PUT
+status:     OPEN | CLOSED_EXPIRED | CLOSED_BOUGHT_BACK | ASSIGNED | ROLLED
+entry_type: PREMIUM_IN | BUYBACK_OUT | FEE | ASSIGNMENT | DIVIDEND | STOCK_PNL | ADJUSTMENT
+```
+
+### Lifecycle → ledger mapping
+Each action in `services/pnl.py` writes specific `ledger_entries` and transitions `status`:
+
+| Action | Ledger entries written | Status after |
+|---|---|---|
+| Open position | `PREMIUM_IN` (total premium), `FEE` | `OPEN` |
+| Buy to close | `BUYBACK_OUT` (close_cost total), `FEE` | `CLOSED_BOUGHT_BACK` |
+| Mark expired (worthless) | *(no new entries; premium already booked at open)* | `CLOSED_EXPIRED` |
+| Mark assigned (CC) | `STOCK_PNL` (capital gain on called-away shares) | `ASSIGNED` |
+| Mark assigned (CSP) | `ASSIGNMENT` (cash→shares; effective basis = strike − net premium) | `ASSIGNED` |
+| Roll | Close leg: `BUYBACK_OUT` + `FEE`; open new: `PREMIUM_IN` + `FEE`; link via `rolled_to_id` | old → `ROLLED`, new → `OPEN` |
+
+**Roll chain:** `option_positions.rolled_to_id` points from the closed leg to the new open leg. Follow the chain forward to see the full roll history for a position.
 
 ## Definition of done for a phase
 - Code implements the phase's deliverables in PROJECT_PLAN.md §6.
 - The phase's **Verify** step passes; show the output.
 - New/changed behavior is covered by tests and the suite is green.
 - Schema changes have an Alembic migration.
-- Commit on a feature branch; run `/security-review` before merging auth (Phase 2) and deploy (Phase 10) work.
+- Commit on a `phase-N` feature branch; run `/security-review` before merging auth (Phase 2) and deploy (Phase 10) work.
 - Update the "Current phase" line above.
 
 ## Disclaimer

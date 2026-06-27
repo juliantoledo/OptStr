@@ -1,0 +1,26 @@
+{$DOMAIN} {
+    # Route API requests to the FastAPI backend
+    @api path /api/*
+    reverse_proxy @api api:8000
+
+    # Route everything else to the nginx-served React SPA
+    reverse_proxy * frontend:3000
+
+    # Security headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    encode zstd gzip
+
+    log {
+        output file /data/access.log {
+            roll_size 10mb
+            roll_keep 5
+        }
+    }
+}
