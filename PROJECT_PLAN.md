@@ -302,6 +302,17 @@ Each phase is a self-contained Claude Code session: a clear goal, deliverables, 
 > **Claude Code prompt:**
 > "Prepare OptStr for production self-hosting: a docker-compose.prod.yml, Caddyfile with automatic HTTPS, a pg_dump backup script + cron, environment validation on startup, CSRF protection for cookie auth, structured logging, and a README covering Ubuntu setup and Google OAuth credential configuration. Run a security review of auth and data-scoping. Confirm a clean deploy serves HTTPS and login works."
 
+### Phase 11 — Outcome confirmation, upcoming expirations & settings
+**Goal:** Close the loop on Phase 9 automation — give users a UI workflow to resolve `NEEDS_REVIEW` positions, surface upcoming expirations on the dashboard (§5.1), and add a Settings page (§5.7).
+**Deliverables:**
+- Backend: `user_settings` table (`default_fee_per_contract`, `display_currency`); `GET /api/settings` + `PUT /api/settings` endpoints; new `GET /api/dashboard/upcoming-expirations` endpoint returning positions expiring within a configurable look-ahead window (default 30 days) with per-position action hints.
+- Frontend: "Upcoming Expirations" card on the Dashboard (split into ≤7 days and 8–30 day buckets, with ITM warning badges); `NEEDS_REVIEW` positions highlighted in the positions list with quick-action buttons (Expire / Assign / Close) that call the existing lifecycle endpoints; Settings page (`/settings`) with default-fee and currency fields; Notifications deep-link to the relevant position page.
+- Alembic migration for `user_settings`.
+**Verify:** `NEEDS_REVIEW` position can be resolved to `CLOSED_EXPIRED` / `ASSIGNED` / `CLOSED_BOUGHT_BACK` through the UI; upcoming-expirations endpoint returns correct buckets; settings round-trip (save → reload → values persist); suite still green.
+
+> **Claude Code prompt:**
+> "Implement Phase 11 of OptStr per PROJECT_PLAN.md §6 Phase 11. Add a `user_settings` table with `default_fee_per_contract` (Decimal) and `display_currency` (str, default 'USD'), plus GET/PUT /api/settings endpoints scoped by user. Add GET /api/dashboard/upcoming-expirations returning OPEN and NEEDS_REVIEW positions grouped into ≤7 days and 8–30 day buckets with assignment-risk hints. In the frontend, add an Upcoming Expirations card to the Dashboard, highlight NEEDS_REVIEW positions in the positions list with a warning badge and quick-action buttons that call the existing lifecycle endpoints, and add a Settings page. Deep-link notification items to the relevant position. Alembic migration for user_settings. Tests for new endpoints."
+
 ---
 
 ## 7. Working Effectively with Claude Code
