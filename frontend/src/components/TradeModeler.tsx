@@ -5,6 +5,7 @@ interface Props {
   model: TradeModel
   contracts: number
   onContractsChange: (n: number) => void
+  onLogPosition?: () => void
 }
 
 function Row({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
@@ -18,7 +19,7 @@ function Row({ label, value, highlight }: { label: string; value: string; highli
   )
 }
 
-export default function TradeModeler({ model, contracts, onContractsChange }: Props) {
+export default function TradeModeler({ model, contracts, onContractsChange, onLogPosition }: Props) {
   const yld = parseFloat(model.annualized_yield) * 100
 
   return (
@@ -62,6 +63,18 @@ export default function TradeModeler({ model, contracts, onContractsChange }: Pr
           value={usd(model.breakeven)}
         />
       </div>
+
+      {onLogPosition && (
+        <div className="pt-2 border-t border-gray-800 flex justify-end">
+          <button
+            type="button"
+            onClick={onLogPosition}
+            className="px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition-colors"
+          >
+            Log this position
+          </button>
+        </div>
+      )}
     </div>
   )
 }

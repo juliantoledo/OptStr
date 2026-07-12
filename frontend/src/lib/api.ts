@@ -35,6 +35,23 @@ export const api = {
 
   // Positions & stocks
   positions: () => apiFetch<OptionPosition[]>('/positions'),
+  createPosition: (data: {
+    stock_id?: number | null
+    strategy: Strategy
+    symbol: string
+    contracts: number
+    strike: string
+    expiration: string
+    open_date: string
+    premium_received: string
+    fees?: string
+    notes?: string
+  }) =>
+    apiFetch<OptionPosition>('/positions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
   stocks: () => apiFetch<Stock[]>('/stocks'),
 
   // Market data

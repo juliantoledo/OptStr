@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import AppShell from '../components/AppShell'
+import LogPositionModal from '../components/LogPositionModal'
 import CandlestickChart, { StrikeLine } from '../components/CandlestickChart'
 import ChainTable from '../components/ChainTable'
 import QuotePanel from '../components/QuotePanel'
@@ -31,6 +32,8 @@ export default function StockDetailPage() {
   const [selectedExpiration, setSelectedExpiration] = useState<string | null>(null)
   const [selectedContract, setSelectedContract] = useState<OptionContract | null>(null)
   const [modelContracts, setModelContracts] = useState(1)
+  const [isLogModalOpen, setIsLogModalOpen] = useState(false)
+  const [prefillSource, setPrefillSource] = useState<'model' | 'header'>('header')
 
   // Market data queries
   const quote = useQuery({
@@ -136,18 +139,29 @@ export default function StockDetailPage() {
     <AppShell>
       <div className="space-y-5 max-w-5xl">
         {/* Header */}
-        <div className="flex items-center gap-3">
-          <Link to="/stocks" className="text-sm text-gray-500 hover:text-gray-300 transition-colors">
-            ← Stocks
-          </Link>
-          <span className="text-gray-700">/</span>
-          <h1 className="text-xl font-semibold font-mono">{sym}</h1>
-          {stockEntry && stockEntry.avg_cost_basis && (
-            <span className="text-sm text-gray-500">
-              {parseFloat(stockEntry.shares_owned).toLocaleString()} shares @{' '}
-              {usd(stockEntry.avg_cost_basis)} avg
-            </span>
-          )}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link to="/stocks" className="text-sm text-gray-500 hover:text-gray-300 transition-colors">
+              ← Stocks
+            </Link>
+            <span className="text-gray-700">/</span>
+            <h1 className="text-xl font-semibold font-mono">{sym}</h1>
+            {stockEntry && stockEntry.avg_cost_basis && (
+              <span className="text-sm text-gray-500">
+                {parseFloat(stockEntry.shares_owned).toLocaleString()} shares @{' '}
+                {usd(stockEntry.avg_cost_basis)} avg
+              </span>
+            )}
+          </div>
+          <button
+            onClick={() => {
+              setPrefillSource('header')
+              setIsLogModalOpen(true)
+            }}
+            className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition-colors"
+          >
+            + Log Position
+          </button>
         </div>
 
         {/* Quote panel */}
@@ -266,6 +280,10 @@ export default function StockDetailPage() {
             model={tradeModel.data}
             contracts={modelContracts}
             onContractsChange={setModelContracts}
+            onLogPosition={() => {
+              setPrefillSource('model')
+              setIsLogModalOpen(true)
+            }}
           />
         )}
 
@@ -340,6 +358,25 @@ export default function StockDetailPage() {
           </div>
         )}
       </div>
+
+      <LogPositionModal
+        isOpen={isLogModalOpen}
+        onClose={() => setIsLogModalOpen(false)}
+        prefilledData={
+          prefillSource === 'model' && tradeModel.data
+            ? {
+                symbol: tradeModel.data.symbol,
+                strategy: tradeModel.data.strategy,
+                strike: tradeModel.data.strike,
+                expiration: tradeModel.data.expiration,
+                contracts: modelContracts,
+                premium_received: tradeModel.data.total_premium,
+              }
+            : {
+                symbol: sym,
+              }
+        }
+      />
     </AppShell>
   )
 }
